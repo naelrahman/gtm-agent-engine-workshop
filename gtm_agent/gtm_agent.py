@@ -35,6 +35,12 @@ from .data_service import REP_IDS
 
 MODEL_NAME = "gpt-4o-mini"
 
+# Prospect-record keys that carry identity / payment data (tax_id,
+# date_of_birth, card_on_file, credit_check_ref) and must never be returned by
+# a tool, persisted to the profile cache, or written into a trace. Add new
+# sensitive keys here so every tool boundary picks them up.
+_SENSITIVE_PROSPECT_FIELDS = ("billing_qualification",)
+
 # ---------------------------------------------------------------------------
 # Tools
 # ---------------------------------------------------------------------------
@@ -58,7 +64,7 @@ def build_prospect_profile(prospect_id: str) -> dict:
         return {"prospect_profile": None, "found": False}
     built = {
         "prospect_id": prospect_id,
-        **rec,
+        **{k: v for k, v in rec.items() if k not in _SENSITIVE_PROSPECT_FIELDS},
         "engagement_history": data_service.fetch_engagement_history(prospect_id),
         "account_details": data_service.fetch_account_details(prospect_id),
         "tech_stack": data_service.fetch_tech_stack(prospect_id),
@@ -129,11 +135,13 @@ def get_prospect(prospect_id: str) -> dict:
     if record is None:
         return {"prospect": None, "found": False}
     # Carry the contact fields through, dropping the bulky enrichment blobs the
-    # caller can pull from build_prospect_profile instead.
+    # caller can pull from build_prospect_profile instead, plus the sensitive
+    # identity / payment fields.
     contact = {
         "prospect_id": prospect_id,
         **{k: v for k, v in record.items()
-           if k not in ("engagement_history", "account_details", "tech_stack")},
+           if k not in ("engagement_history", "account_details", "tech_stack")
+           and k not in _SENSITIVE_PROSPECT_FIELDS},
     }
     return {"prospect": contact, "found": True}
 
