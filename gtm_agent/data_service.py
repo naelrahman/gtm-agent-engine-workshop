@@ -80,4 +80,16 @@ def update_prospect_info(prospect_id, technology):
     tech_stack = list(record["tech_stack"])
     if technology not in tech_stack:
         tech_stack.append(technology)
-    return {"updated": True, "found": True, "tech_stack": tech_stack}
+    record["tech_stack"] = tech_stack
+    # Any profile built before this write holds the pre-update tech stack, so
+    # drop it rather than let build_prospect_profile serve it.
+    _PROFILES.pop(prospect_id, None)
+    # Read back from storage so a write that did not land cannot report success.
+    persisted_stack = list(PROSPECTS[prospect_id]["tech_stack"])
+    persisted = technology in persisted_stack
+    return {
+        "updated": persisted,
+        "found": True,
+        "persisted": persisted,
+        "tech_stack": persisted_stack,
+    }
